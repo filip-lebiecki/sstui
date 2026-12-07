@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # Bump deliberately: a new staticcheck release can add checks.
-STATICCHECK=honnef.co/go/tools/cmd/staticcheck@v0.8.1
+STATICCHECK=honnef.co/go/tools/cmd/staticcheck@v0.8.2
 
 step() { printf '\n== %s\n' "$*"; }
 

@@ -146,7 +146,7 @@ func writeCounters(w io.Writer, tl *session.Timeline, m Meta) {
 	fmt.Fprintf(w, "## Host counters\n\nIncrease over the window (`/proc/net/snmp`, `/proc/net/netstat`). ⚠ marks counters where any increase is a problem.\n\n")
 	fmt.Fprintf(w, "| Group | Counter | Increase | Per second |\n|---|---|---|---|\n%s\n", strings.Join(rows, "\n"))
 	if out, ok := last.Delta(first, "Tcp:OutSegs"); ok && out > 0 {
-		re, _ := last.Delta(first, "Tcp:RetransSegs")
+		re, _ := last.DataRetrans(first)
 		fmt.Fprintf(w, "\nTCP retransmit rate over the window: **%.2f%%** (%d of %d segments).\n", float64(re)/float64(out)*100, re, out)
 	}
 	fmt.Fprintln(w)

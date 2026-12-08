@@ -571,7 +571,8 @@ func retransRateEvidence(a *analysis) []string {
 	if !ok || out <= 0 {
 		return nil
 	}
-	re, _ := a.rate("Tcp:RetransSegs")
+	d, _ := a.in.Sys.DataRetrans(a.in.SysPrev)
+	re := float64(d) / a.in.Interval.Seconds() // > 0: rate needs it
 	return []string{fmt.Sprintf("host-wide: %.1f%% of TCP segments retransmitted in the last poll (%.0f/s)", re/out*100, re)}
 }
 
@@ -586,7 +587,7 @@ func windowRetransEvidence(a *analysis) []string {
 	if !ok || out <= 0 {
 		return nil
 	}
-	re, _ := ss[len(ss)-1].Delta(ss[0], "Tcp:RetransSegs")
+	re, _ := ss[len(ss)-1].DataRetrans(ss[0])
 	_, steady, slots, _ := a.windowRetransPct()
 	return []string{fmt.Sprintf("host-wide: %d of %d TCP segments retransmitted over the last %s, in %d of %d slots",
 		re, out, poller.SlotWindow().Round(time.Second), steady, slots)}

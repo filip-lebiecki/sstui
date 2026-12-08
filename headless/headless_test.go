@@ -193,6 +193,21 @@ func TestWriteMarkdownLeavesOutGauges(t *testing.T) {
 	}
 }
 
+// The report's retransmit rate counts data retransmits only, like the
+// findings: SYN and SYN-ACK retries (TcpExt:TCPSynRetrans) lose no data.
+func TestWriteMarkdownRetransLeavesOutHandshakes(t *testing.T) {
+	var tl session.Timeline
+	sys0 := &poller.SysStat{Timestamp: t0, Counters: map[string]int64{"Tcp:OutSegs": 1000, "Tcp:RetransSegs": 10, "TcpExt:TCPSynRetrans": 0}}
+	sys1 := &poller.SysStat{Timestamp: t0.Add(2 * time.Second), Counters: map[string]int64{"Tcp:OutSegs": 3000, "Tcp:RetransSegs": 130, "TcpExt:TCPSynRetrans": 100}}
+	tl.Add(findings.Report{RetransPct: -1}, t0, sys0)
+	tl.Add(findings.Report{RetransPct: 1}, t0.Add(2*time.Second), sys1)
+	var b bytes.Buffer
+	WriteMarkdown(&b, &tl, meta("rec.jsonl.gz"))
+	if want := "TCP retransmit rate over the window: **1.00%** (20 of 2000 segments)."; !strings.Contains(b.String(), want) {
+		t.Errorf("missing %q in:\n%s", want, b.String())
+	}
+}
+
 func TestWrap(t *testing.T) {
 	got := wrap("    • one two three four", 14, 6)
 	want := "    • one two\n      three\n      four"

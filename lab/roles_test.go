@@ -22,7 +22,7 @@ const roleEnv = "SSTUI_LAB_ROLE"
 //
 //	sink ADDR                 accept connections, read everything, close on EOF
 //	send ADDR [N [CC]]        N connections (default 1) writing as fast as they can,
-//	                          with congestion control CC (default: the system's)
+//	                          with congestion control CC (default: cubic, see newLab)
 //	sendfrom SRC ADDR         one connection from local address SRC, writing as fast as it can
 //	sndbuf ADDR BYTES         one connection with SO_SNDBUF set to BYTES (which turns
 //	                          off send-buffer autotuning), writing as fast as it can
@@ -337,7 +337,8 @@ func serve(addr string, handle func(net.Conn)) error {
 // dial connects to addr, retrying while the server's role is still starting.
 func dial(addr string) (net.Conn, error) { return dialCC(addr, "") }
 
-// dialCC is dial with congestion control cc ("" for the system default).
+// dialCC is dial with congestion control cc ("" for the namespace's
+// default, cubic: see newLab).
 func dialCC(addr, cc string) (net.Conn, error) {
 	d := net.Dialer{}
 	if cc != "" {

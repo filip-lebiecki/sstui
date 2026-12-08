@@ -124,6 +124,12 @@ func newLab(t *testing.T) *lab {
 	for _, ns := range []string{l.a, l.r, l.b} {
 		l.sh("ip", "netns", "add", ns)
 		l.sh("ip", "-n", ns, "link", "set", "lo", "up")
+		// A new namespace inherits the host's default congestion control
+		// (tcp_sk_init), and the scenarios that don't ask for BBR expect
+		// cubic: on a host tuned to bbr they ran BBR, whose loss the
+		// receiver can't see and which keeps no standing queue, and 14 of
+		// them failed.
+		l.sysctl(ns, "net.ipv4.tcp_congestion_control=cubic")
 	}
 	l.sh("ip", "netns", "exec", l.r, "sysctl", "-qw", "net.ipv4.ip_forward=1")
 	for _, end := range []struct{ ns, dev, addr, gw string }{

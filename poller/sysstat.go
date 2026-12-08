@@ -172,6 +172,14 @@ type Counter struct {
 	Alert      bool
 }
 
+// Gauge reports whether the counter is a level rather than a running total:
+// Tcp:CurrEstab (the connections established now, which the kernel counts
+// up and down) and the Sockstat levels. Its change is neither a rate nor an
+// increase, and Delta hides its falls.
+func (c Counter) Gauge() bool {
+	return c.Key == "Tcp:CurrEstab" || strings.HasPrefix(c.Key, "Sockstat:")
+}
+
 // CounterGroup is a titled set of related counters.
 type CounterGroup struct {
 	Title    string

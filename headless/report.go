@@ -122,6 +122,9 @@ func writeCounters(w io.Writer, tl *session.Timeline, m Meta) {
 	var rows []string
 	for _, g := range poller.CounterGroups {
 		for _, c := range g.Counters {
+			if c.Gauge() {
+				continue // a level: its change is no increase
+			}
 			d, ok := last.Delta(first, c.Key)
 			if !ok || d == 0 {
 				continue

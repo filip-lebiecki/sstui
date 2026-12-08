@@ -97,7 +97,12 @@ func ruleRecvBacklog(a *analysis) {
 		var queued, drops, udp int
 		for _, c := range g.conns {
 			queued += deref(c.RecvQ)
-			drops += deref(c.DeltaSkmemD)
+			// Only drops the classifier holds against the socket: a slow
+			// reader's socket also takes info ones (probes, PAWS,
+			// duplicates), which lost nothing for want of room.
+			if s, ok := signalOf(c, model.SignalSocketDrops); ok && s.Severity > 0 {
+				drops += deref(c.DeltaSkmemD)
+			}
 			if c.Protocol == "udp" {
 				udp++
 			}

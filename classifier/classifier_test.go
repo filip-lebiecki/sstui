@@ -824,3 +824,32 @@ func TestMemoryRefusedDrops(t *testing.T) {
 		}
 	}
 }
+
+// PMTU fires when the path MTU can't carry a full segment of our advertised
+// MSS: the MSS plus the IP and TCP headers, 40 bytes over IPv4 and 60 over
+// IPv6. A 6in4 tunnel's 1480 (or PPPoE's 1492) is too small for either
+// family's 1500-byte default. IPv4 clients of an IPv6 socket
+// (::ffff:a.b.c.d) travel as IPv4.
+func TestPMTUMarginPerFamily(t *testing.T) {
+	for _, tt := range []struct {
+		local        string
+		pmtu, advMSS int
+		want         bool
+	}{
+		{"10.0.0.1", 1500, 1460, false},
+		{"10.0.0.1", 1480, 1460, true},
+		{"2001:db8::1", 1500, 1440, false},
+		{"2001:db8::1", 1492, 1440, true},
+		{"2001:db8::1", 1480, 1440, true},
+		{"fe80::1%eth0", 1480, 1440, true},
+		{"::ffff:10.0.0.1", 1500, 1460, false},
+		{"::ffff:10.0.0.1", 1480, 1460, true},
+	} {
+		c := &model.Connection{Protocol: "tcp", State: "ESTAB", LocalAddr: tt.local, LocalPort: "40000",
+			PeerPort: "443", PMTU: ip(tt.pmtu), AdvMSS: ip(tt.advMSS)}
+		c.Signals = Classify(c)
+		if got := hasSig(c, model.SignalPMTUMismatch); got != tt.want {
+			t.Errorf("%s pmtu %d advmss %d: PMTU %v, want %v", tt.local, tt.pmtu, tt.advMSS, got, tt.want)
+		}
+	}
+}

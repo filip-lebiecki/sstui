@@ -742,7 +742,7 @@ badge color and in the Live-tab indicator glyph.
 | `IDLE`     | `idle`               | ESTAB & no bytes moved this poll                                            | computed deltas ✓                      | 0 (info) | gray   |
 | `ZERO_WIN` | `zero_window`        | ESTAB with the persist (zero-window probe) timer armed, or `snd_wnd:0`     | `timer:(persist,…)` ✓ (`ss` omits `snd_wnd` when 0) | 2 | red |
 | `LOSS`     | `congestion_loss`    | `lost > 2`                                                                  | `lost:` ✓                              | 0 (info) | red    |
-| `PMTU`     | `pmtu_mismatch`      | `pmtu < advmss+40`                                                          | `pmtu:` `advmss:` ✓                    | 1        | orange |
+| `PMTU`     | `pmtu_mismatch`      | `pmtu < advmss+40` (`+60` over IPv6)                                        | `pmtu:` `advmss:` ✓                    | 1        | orange |
 | `RTT_SPIKE`| `rtt_spike`          | `rtt/minrtt > 5` (crit >15) and `rtt − minrtt ≥ 10ms`                       | `rtt:` `minrtt:` ✓                     | 1–2      | orange |
 | `SEND_Q`   | `send_buffer_pressure` | Send-Q ≥ 50% of send buffer (crit ≥80%), sustained 2 polls; 16K/64K abs fallback | column + `skmem` `tb` ✓        | UDP 1–2, TCP 0 (info) | yellow |
 | `RCV_Q`    | `recv_buffer_pressure` | Recv-Q ≥ 50% of recv buffer (crit ≥80%), sustained 2 polls; for TCP of half the buffer, what it holds in data; 16K/64K abs fallback | column + `skmem` `rb` ✓        | 1–2      | yellow |
@@ -795,7 +795,7 @@ badge color and in the Live-tab indicator glyph.
 | `ZERO_WIN`    | ESTAB, persist timer armed (or `snd_wnd:0`)                      | crit             | Peer's receive window is closed — peer not reading                  |
 | `CWND_DROP`   | `CWnd` below half of `PrevCWnd`, rounded down (prev ≥ 20), with retransmits, lost packets or new ECN marks the same poll; not BBR ProbeRTT | info | Loss or ECN congestion marks cut the congestion window sharply. Context: slow start overshooting a link does this on healthy traffic. Cuts without them (restart after idle, an app-limited window trimmed) are ignored |
 | `CWND_LIM`    | `unacked > 0.8 × cwnd` and `unacked > 10`                        | info             | Using its full congestion window — normal for a bulk transfer       |
-| `PMTU`        | `pmtu < advmss + 40`                                             | warn             | Path MTU smaller than our advertised MSS                            |
+| `PMTU`        | `pmtu < advmss + 40` (`+ 60` over IPv6)                          | warn             | Path MTU smaller than our advertised MSS                            |
 | `RTT_SPIKE`   | `rtt / minrtt > 5` and ≥10ms above min                            | warn / crit (>15) | Latency spike vs the connection's baseline                         |
 
 ### Buffer pressure

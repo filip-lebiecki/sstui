@@ -663,7 +663,8 @@ the sockets of whatever machine you run it on.
 
 1. Findings flags exhaustion at ≥70% on its own. For detail, `7` for **Perf**.
 2. Scroll to the **System** section. The "Ephemeral ports" bar shows
-   used/total ports inside the kernel's configured ephemeral range,
+   used/total ports inside the kernel's configured ephemeral range for
+   TCP or UDP, whichever uses more (each has its own ports),
    coloured green/yellow/orange/red as utilization climbs through 40 /
    70 / 90 %.
 3. If TIME-WAIT count is also climbing fast, that's where your
@@ -932,7 +933,7 @@ ss reports `skmem:(r,rb,t,tb,f,w,o,bl,d)`:
 | Metric                    | Source                                       | Notes                                          |
 |---------------------------|----------------------------------------------|------------------------------------------------|
 | TIME-WAIT count + growth  | counted from snapshots                       | Sparkline shows full history; +N is ~30 s delta |
-| Ephemeral port usage      | `/proc/sys/net/ipv4/ip_local_port_range`     | Counts distinct local ports inside that range   |
+| Ephemeral port usage      | `/proc/sys/net/ipv4/ip_local_port_range`     | Distinct local ports inside that range, per protocol (TCP and UDP each have their own); the fuller one |
 
 ---
 

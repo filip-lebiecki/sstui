@@ -239,6 +239,33 @@ func TestTimeWaitSuggestsTwReuse(t *testing.T) {
 	}
 }
 
+// TCP and UDP take ephemeral ports from the same range but each from its
+// own table (a TCP socket on 40000 leaves 40000 free for UDP), so the range
+// runs out one protocol at a time.
+func TestEphemeralPortsPerProtocol(t *testing.T) {
+	ports := func(proto string, from, n int) []*model.Connection {
+		var out []*model.Connection
+		for p := from; p < from+n; p++ {
+			c := conn("ESTAB", "10.0.0.1", strconv.Itoa(p), "10.0.0.9", "443")
+			c.Protocol = proto
+			out = append(out, c)
+		}
+		return out
+	}
+	sysctl := poller.Sysctls{"net.ipv4.ip_local_port_range": "40000 40099"}
+
+	half := append(ports("tcp", 40000, 50), ports("udp", 40050, 50)...)
+	if f := byID(Analyze(Input{Conns: half, Sysctl: sysctl}), "ephemeral_ports"); f != nil {
+		t.Errorf("50 TCP and 50 UDP ports of 100 is half of each range: %+v", f)
+	}
+
+	tcp := append(ports("tcp", 40000, 80), ports("udp", 40080, 20)...)
+	f := byID(Analyze(Input{Conns: tcp, Sysctl: sysctl}), "ephemeral_ports")
+	if f == nil || f.Severity != 1 || f.Count != 80 || !strings.Contains(f.Title, "TCP") {
+		t.Errorf("80 TCP ports of 100 should warn for TCP: %+v", f)
+	}
+}
+
 func TestEphemeralPorts(t *testing.T) {
 	var conns []*model.Connection
 	for p := 40000; p < 40090; p++ {

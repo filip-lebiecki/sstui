@@ -1055,17 +1055,27 @@ func PortRange(s map[string]string) (lo, hi int) {
 	return lo, hi
 }
 
-// PortsInUse counts distinct local ports inside [lo, hi] across conns. TCP
-// and UDP allocate from the same range, so de-duping by number is the right
-// measure of how close the host is to running out.
-func PortsInUse(conns []*model.Connection, lo, hi int) int {
-	used := make(map[int]bool)
+// PortsInUse counts the distinct local ports inside [lo, hi] held by the
+// protocol that holds the most of them, and names it ("tcp" or "udp"). TCP
+// and UDP take ephemeral ports from the same range but each from its own
+// table (TCP's bind hash, udp_table): a TCP socket on a port leaves it free
+// for UDP, so the range runs out one protocol at a time.
+func PortsInUse(conns []*model.Connection, lo, hi int) (used int, proto string) {
+	byProto := map[string]map[int]bool{}
 	for _, c := range conns {
 		if p, err := strconv.Atoi(c.LocalPort); err == nil && p >= lo && p <= hi {
-			used[p] = true
+			if byProto[c.Protocol] == nil {
+				byProto[c.Protocol] = map[int]bool{}
+			}
+			byProto[c.Protocol][p] = true
 		}
 	}
-	return len(used)
+	for p, ports := range byProto {
+		if n := len(ports); n > used || n == used && p < proto {
+			used, proto = n, p
+		}
+	}
+	return used, proto
 }
 
 // ruleEphemeralPorts: host-wide ephemeral port exhaustion risk.
@@ -1075,7 +1085,7 @@ func ruleEphemeralPorts(a *analysis) {
 		return
 	}
 	size := hi - lo + 1
-	used := PortsInUse(a.in.Conns, lo, hi)
+	used, proto := PortsInUse(a.in.Conns, lo, hi)
 	pct := float64(used) / float64(size) * 100
 	sev := 0
 	switch {
@@ -1089,14 +1099,14 @@ func ruleEphemeralPorts(a *analysis) {
 	}
 	peers := map[string]int{}
 	for _, c := range a.in.Conns {
-		if p, err := strconv.Atoi(c.LocalPort); err == nil && p >= lo && p <= hi {
+		if p, err := strconv.Atoi(c.LocalPort); err == nil && p >= lo && p <= hi && c.Protocol == proto {
 			peers[endpoint(c.PeerAddr, c.PeerPort)]++
 		}
 	}
 	f := Finding{
 		ID:       "ephemeral_ports",
 		Severity: sev,
-		Title:    fmt.Sprintf("Ephemeral ports %.0f%% used (%d of %d)", pct, used, size),
+		Title:    fmt.Sprintf("Ephemeral %s ports %.0f%% used (%d of %d)", strings.ToUpper(proto), pct, used, size),
 		Detail:   "When the range runs out, outgoing connect() calls fail with EADDRNOTAVAIL.",
 		Evidence: []string{"most ports go to " + strings.Join(topBy(peers, 3), ", ")},
 		Actions: []Action{

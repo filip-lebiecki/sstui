@@ -595,8 +595,11 @@ func renderPortExhaustion(snap *poller.Snapshot, width int) string {
 	}
 	size := hi - lo + 1
 
-	count := findings.PortsInUse(snap.Conns, lo, hi)
+	count, proto := findings.PortsInUse(snap.Conns, lo, hi)
 	pct := float64(count) / float64(size) * 100
+	if proto != "" {
+		proto = ", " + strings.ToUpper(proto) // the fuller of TCP's and UDP's
+	}
 
 	color := lipgloss.Color("#51cf66")
 	switch {
@@ -618,7 +621,7 @@ func renderPortExhaustion(snap *poller.Snapshot, width int) string {
 
 	return fmt.Sprintf("  Ephemeral ports: %s %s %s\n",
 		lipgloss.NewStyle().Foreground(color).Bold(true).Render(fmt.Sprintf("%d/%d", count, size)),
-		styleTopDim.Render(fmt.Sprintf("(%d-%d, %.1f%% used)", lo, hi, pct)),
+		styleTopDim.Render(fmt.Sprintf("(%d-%d, %.1f%% used%s)", lo, hi, pct, proto)),
 		fmtPropBar(float64(count), float64(size), barW))
 }
 

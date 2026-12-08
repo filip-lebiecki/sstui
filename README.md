@@ -1190,8 +1190,10 @@ through a router namespace, shapes the router's links with `tc netem`,
 runs a small workload (a reader that stops reading, a server that never
 accepts, packet loss, port exhaustion, a path MTU black hole, ...),
 records the client, the server or both with `sstui record`, and asserts
-on `sstui check --json`. Loss is checked from both ends: the sender sees
-its retransmits, the receiver only the gaps in what arrives. Healthy
+on `sstui check --json`. TCP runs cubic in every namespace unless a
+scenario asks for BBR, whatever the host's default (a namespace inherits
+it). Loss is checked from both ends: the sender sees its retransmits, the
+receiver only the gaps in what arrives. Healthy
 controls (bulk transfer, bursty request/response) must come out clean on
 both ends, so a noisy rule fails the lab as surely as a missed diagnosis.
 The lab polls every 500 ms; the healthy controls run again at the default

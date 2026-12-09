@@ -499,6 +499,10 @@ func computeDeltas(cur, prev *model.Connection) {
 		v := *prev.Unacked
 		cur.PrevUnacked = &v
 	}
+	if prev.SkmemRB != nil {
+		v := *prev.SkmemRB
+		cur.PrevSkmemRB = &v
+	}
 	cur.SendSlots = advanceSendSlots(cur, prev)
 	cur.RecvSlots = advanceRecvSlots(cur, prev)
 

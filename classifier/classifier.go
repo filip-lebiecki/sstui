@@ -111,16 +111,28 @@ func DropsExplainedByInboundLoss(c *model.Connection) bool {
 // every window a socket advertises cuts rcv_ssthresh to four segments
 // (__tcp_select_window), which the refused sockets in the lab sat at
 // (5792 bytes for a 1448-byte MSS), against hundreds of KB on the others.
+//
+// Both are judged against the smaller of this poll's buffer and the
+// previous one's: the drops came somewhere between the two polls, maybe
+// into the earlier buffer. An app that raises SO_RCVBUF in between leaves
+// rcv_ssthresh clamped by its small buffer, and this poll sees that clamp
+// beside a big, empty one (TestAckLossBesidePrune's reader, which sets the
+// minimum and back every second). A buffer shrunk and restored within one
+// poll leaves both ends big, and still reads as memory refused.
 func MemoryRefusedDrops(c *model.Connection) bool {
 	if c.Protocol != "tcp" || c.State == "LISTEN" || c.SkmemR == nil || c.SkmemRB == nil || *c.SkmemRB <= 0 {
 		return false
 	}
-	if !windowCutForMemory(c) {
+	rb := *c.SkmemRB
+	if c.PrevSkmemRB != nil && *c.PrevSkmemRB > 0 && *c.PrevSkmemRB < rb {
+		rb = *c.PrevSkmemRB
+	}
+	if !windowCut(c, rb) {
 		return false
 	}
 	for _, s := range c.Signals {
 		if s.Type == model.SignalSocketDrops {
-			return s.Severity > 0 && *c.SkmemR*4 < *c.SkmemRB
+			return s.Severity > 0 && *c.SkmemR*4 < rb
 		}
 	}
 	return false
@@ -131,8 +143,13 @@ func MemoryRefusedDrops(c *model.Connection) bool {
 // under a quarter of the socket's buffer, which a buffer an app set that
 // small (SO_RCVBUF) would hold it to anyway.
 func windowCutForMemory(c *model.Connection) bool {
-	return c.RcvSSThresh != nil && c.AdvMSS != nil && c.SkmemRB != nil &&
-		*c.RcvSSThresh <= 4**c.AdvMSS && *c.RcvSSThresh*4 < *c.SkmemRB
+	return c.SkmemRB != nil && windowCut(c, *c.SkmemRB)
+}
+
+// windowCut is windowCutForMemory against a receive buffer of rb bytes.
+func windowCut(c *model.Connection, rb int) bool {
+	return c.RcvSSThresh != nil && c.AdvMSS != nil &&
+		*c.RcvSSThresh <= 4**c.AdvMSS && *c.RcvSSThresh*4 < rb
 }
 
 // ownDiscards reports whether a TCP socket's drops this poll can only be

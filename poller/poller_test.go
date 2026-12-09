@@ -204,6 +204,25 @@ func TestECNCutRaisesCWndDrop(t *testing.T) {
 	}
 }
 
+// TestPrevSkmemRBCarried: the previous poll's receive buffer reaches the
+// classifier, which can't blame a drop on memory when the buffer it happened
+// in was smaller than the one the poll sees (an app raising SO_RCVBUF).
+func TestPrevSkmemRBCarried(t *testing.T) {
+	i := func(v int) *int { return &v }
+	ino := "7"
+	mk := func(rb int) []*model.Connection {
+		return []*model.Connection{{Protocol: "tcp", State: "ESTAB", Inode: &ino,
+			LocalAddr: "1.1.1.1", LocalPort: "1", PeerAddr: "2.2.2.2", PeerPort: "2",
+			SkmemR: i(0), SkmemRB: i(rb)}}
+	}
+	buf := NewBuffer()
+	buf.AddSnapshot(mk(2304))
+	buf.AddSnapshot(mk(8_388_608))
+	if c := buf.GetLatest().Conns[0]; c.PrevSkmemRB == nil || *c.PrevSkmemRB != 2304 {
+		t.Fatalf("PrevSkmemRB = %v, want 2304", c.PrevSkmemRB)
+	}
+}
+
 // TestSampleRoundTrip: every field the history views read must survive
 // newSample -> Conn. Adding a history field means extending newSample, Conn
 // and this test together.

@@ -166,6 +166,9 @@ type Connection struct {
 	PrevRecvQ *int `json:",omitempty"`
 	// PrevUnacked lets NO_ACK require data to stay outstanding across polls.
 	PrevUnacked *int `json:",omitempty"`
+	// PrevSkmemRB is the receive buffer at the previous poll: a drop this
+	// poll may have happened in it, if the app has resized it since.
+	PrevSkmemRB *int `json:",omitempty"`
 	// PrevDeltaBytesReceived lets RCVBUF_LIM require two polls in a row.
 	PrevDeltaBytesReceived *int `json:",omitempty"`
 	// The previous poll's rwnd/sndbuf-limited time, so RWND_LIM and

@@ -797,6 +797,13 @@ func TestMemoryRefusedDrops(t *testing.T) {
 	unknown.RcvSSThresh = nil
 	tiny := mk(0, 1) // SO_RCVBUF 4 KB: the window is that small anyway
 	tiny.SkmemRB, tiny.RcvSSThresh = ip(8192), ip(4096)
+	// TestAckLossBesidePrune's reader sets SO_RCVBUF to the minimum and back
+	// every second: the poll after it raises it again sees the drop from the
+	// small buffer, rcv_ssthresh still clamped by it, and the big buffer empty.
+	grew := mk(0, 1)
+	grew.PrevSkmemRB, grew.SkmemRB, grew.RcvSSThresh = ip(2304), ip(8_388_608), ip(1377)
+	same := mk(0, 1)
+	same.PrevSkmemRB = ip(325_683)
 	for _, tt := range []struct {
 		name string
 		c    *model.Connection
@@ -806,6 +813,8 @@ func TestMemoryRefusedDrops(t *testing.T) {
 		{"drops, buffer empty, window open (duplicates)", open, false},
 		{"no rcv_ssthresh to tell", unknown, false},
 		{"a buffer set that small: not a cut", tiny, false},
+		{"buffer grew since the last poll: the small one cut the window", grew, false},
+		{"drops, buffer empty, window clamped, buffer unchanged", same, true},
 		{"drops, buffer full (slow reader)", mk(300_000, 1), false},
 		{"loss-recovery discards", mk(0, 0), false},
 		{"no drops", &model.Connection{Protocol: "tcp", State: "ESTAB", SkmemR: ip(0), SkmemRB: ip(325_683)}, false},

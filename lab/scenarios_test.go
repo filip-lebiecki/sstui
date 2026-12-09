@@ -559,8 +559,11 @@ func TestPMTUBlackHoleMidConnection(t *testing.T) {
 	l.start(l.a, "send", addrB+port)
 	l.start(l.a, "reqclient", addrB+":5002", "200", "1")
 	time.Sleep(3 * time.Second)
-	l.narrowLink(1400)
+	// ICMP first: the upload is running, and one segment meeting the narrow
+	// link before the filter is in brings back the router's "fragmentation
+	// needed", so the sender learns the MTU and there's no black hole.
 	l.dropICMP(l.a)
+	l.narrowLink(1400)
 	r := l.recordAndCheck(l.a, 10*time.Second)
 	r.expectTitle(t, "loss", "stall while others to it get through")
 }

@@ -359,6 +359,12 @@ func renderQueuePressure(snap *poller.Snapshot) string {
 	}
 	var entries []entry
 	for _, c := range snap.Conns {
+		// A listener's queues count connections (Send-Q is the accept
+		// backlog, Recv-Q those waiting), not bytes against its buffers;
+		// a full accept queue is LISTEN_Q's to report.
+		if c.State == "LISTEN" {
+			continue
+		}
 		sq, rq := 0, 0
 		if c.SendQ != nil {
 			sq = *c.SendQ

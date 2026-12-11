@@ -50,6 +50,23 @@ func (s *SysStat) Delta(prev *SysStat, key string) (int64, bool) {
 	return d, true
 }
 
+// DataRetrans returns how many TCP segments carrying data were retransmitted
+// between prev and s. Tcp:RetransSegs also counts every SYN and SYN-ACK
+// retried, bumping TcpExt:TCPSynRetrans beside it, and a handshake retried
+// to a peer that doesn't answer (or a SYN flood's SYN-ACKs) is no loss on
+// an established path. Without TCPSynRetrans (no /proc/net/netstat) it is
+// RetransSegs.
+func (s *SysStat) DataRetrans(prev *SysStat) (int64, bool) {
+	re, ok := s.Delta(prev, "Tcp:RetransSegs")
+	if !ok {
+		return 0, false
+	}
+	if syn, ok := s.Delta(prev, "TcpExt:TCPSynRetrans"); ok {
+		re = max(re-syn, 0)
+	}
+	return re, true
+}
+
 // tcpBufferDropCounters count every segment TCP drops for want of buffer or
 // memory: a full receive queue or memory refused (TCPRcvQDrop), a zero
 // window (TCPZeroWindowDrop), out-of-order data (TCPOFODrop), pruning

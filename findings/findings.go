@@ -81,7 +81,8 @@ type Report struct {
 	Sockets  int
 	Estab    int
 	// RetransPct is the host-wide TCP retransmit rate over the last poll
-	// (RetransSegs / OutSegs), or -1 when unknown.
+	// (data segments retransmitted / OutSegs, see poller.DataRetrans), or -1
+	// when unknown.
 	RetransPct float64
 	// SSFilter echoes Input.SSFilter: when non-empty, socket-based findings
 	// cover only sockets matching it (host counters stay host-wide).
@@ -155,7 +156,7 @@ func (a *analysis) windowRetransPct() (pct float64, steady, slots int, ok bool) 
 	}
 	pct, ok = retransPct(ss[len(ss)-1], ss[0])
 	for i := 1; i < len(ss); i++ {
-		if re, _ := ss[i].Delta(ss[i-1], "Tcp:RetransSegs"); re > 0 {
+		if re, _ := ss[i].DataRetrans(ss[i-1]); re > 0 {
 			steady++
 		}
 	}
@@ -170,7 +171,7 @@ func retransPct(cur, since *poller.SysStat) (float64, bool) {
 	if !ok || out < minRetransSegs {
 		return 0, false
 	}
-	re, _ := cur.Delta(since, "Tcp:RetransSegs")
+	re, _ := cur.DataRetrans(since)
 	return float64(re) / float64(out) * 100, true
 }
 

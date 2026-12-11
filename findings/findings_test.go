@@ -124,6 +124,22 @@ func TestListenQueueBacklogSource(t *testing.T) {
 	}
 }
 
+// The host-wide line under the local loss finding counts data retransmits
+// only, as the host rate does (TestRetransHostCountsDataOnly).
+func TestLossLocalHostLineLeavesOutHandshakes(t *testing.T) {
+	var many []*model.Connection
+	for i := 0; i < 6; i++ {
+		many = append(many, conn("ESTAB", "10.0.0.1", "1", "203.0.113."+strconv.Itoa(i+1), "443", sig(model.SignalPathLoss, 1)))
+	}
+	sys, prev := sysPair(
+		map[string]int64{"Tcp:OutSegs": 0, "Tcp:RetransSegs": 0, "TcpExt:TCPSynRetrans": 0},
+		map[string]int64{"Tcp:OutSegs": 10000, "Tcp:RetransSegs": 700, "TcpExt:TCPSynRetrans": 600})
+	r := Analyze(Input{Conns: many, Sys: sys, SysPrev: prev, Interval: 2 * time.Second})
+	if f := byID(r, "loss_local"); f == nil || !hasText(f.Evidence, "host-wide: 1.0% of TCP segments retransmitted in the last poll (50/s)") {
+		t.Errorf("want the host-wide line without handshake retries: %+v", f)
+	}
+}
+
 // Loss toward one peer is that peer's problem; loss toward many peers at
 // once is this host's.
 func TestPathLossLocalVsRemote(t *testing.T) {
@@ -693,6 +709,37 @@ func TestUDPDropsDontFoldIntoTCPBacklog(t *testing.T) {
 	r = Analyze(Input{Sys: sys, SysPrev: prev, Interval: 2 * time.Second, SSFilter: "sport = :22"})
 	if f := byID(r, "udp_rcvbuf_host"); f == nil || !hasText(f.Evidence, "ss filter 'sport = :22'") || f.Filter != "" {
 		t.Errorf("with an ss filter, the host finding should name it: %+v", f)
+	}
+}
+
+// Tcp:RetransSegs also counts SYN and SYN-ACK retries (the kernel bumps it
+// beside TcpExt:TCPSynRetrans for both). A handshake retried to a peer that
+// doesn't answer, or a SYN flood's SYN-ACKs, lose no data on this host's
+// link: the host rate counts data retransmits only.
+func TestRetransHostCountsDataOnly(t *testing.T) {
+	for _, tt := range []struct {
+		name           string
+		retrans, synRe int64
+		pct            float64
+		evidence       string // "" when no finding is wanted
+	}{
+		{"handshake retries only", 700, 600, 1, ""},
+		{"data loss beside them", 1100, 600, 5, "500 of 10000 TCP segments retransmitted"},
+	} {
+		sys, prev := sysPair(
+			map[string]int64{"Tcp:OutSegs": 0, "Tcp:RetransSegs": 0, "TcpExt:TCPSynRetrans": 0},
+			map[string]int64{"Tcp:OutSegs": 10000, "Tcp:RetransSegs": tt.retrans, "TcpExt:TCPSynRetrans": tt.synRe})
+		r := Analyze(Input{Sys: sys, SysPrev: prev, SysSlots: []*poller.SysStat{prev, sys}, Interval: 2 * time.Second})
+		if r.RetransPct != tt.pct {
+			t.Errorf("%s: host retransmits %.1f%%, want %.0f%%", tt.name, r.RetransPct, tt.pct)
+		}
+		f := byID(r, "retrans_host")
+		switch {
+		case tt.evidence == "" && f != nil:
+			t.Errorf("%s: unexpected finding %+v", tt.name, f)
+		case tt.evidence != "" && (f == nil || !hasText(f.Evidence, tt.evidence)):
+			t.Errorf("%s: want a finding with %q: %+v", tt.name, tt.evidence, f)
+		}
 	}
 }
 

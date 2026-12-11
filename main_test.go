@@ -373,3 +373,23 @@ func TestFindingsStaleWhenPollingFails(t *testing.T) {
 		t.Errorf("Findings should warn that its analysis is stale:\n%s", v)
 	}
 }
+
+type failingCloser struct{ err error }
+
+func (c failingCloser) Close() error { return c.err }
+
+// TestEndRecording: the TUI's --record file is reported recorded only when
+// it closed cleanly. Closing writes the end of a .gz recording (the gzip
+// trailer); if that fails, say so instead of where to replay it from.
+func TestEndRecording(t *testing.T) {
+	var out strings.Builder
+	if err := endRecording(failingCloser{}, "r.jsonl.gz", &out); err != nil || !strings.Contains(out.String(), "recorded to r.jsonl.gz") {
+		t.Errorf("clean close: %v, %q", err, out.String())
+	}
+	out.Reset()
+	full := errors.New("write r.jsonl.gz: no space left on device")
+	if err := endRecording(failingCloser{full}, "r.jsonl.gz", &out); !errors.Is(err, full) ||
+		strings.Contains(out.String(), "recorded to") || !strings.Contains(out.String(), "no space left on device") {
+		t.Errorf("failed close: %v, %q; want the error, reported, and no \"recorded to\"", err, out.String())
+	}
+}

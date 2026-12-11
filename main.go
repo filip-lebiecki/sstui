@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -1084,7 +1085,19 @@ func (t tuiFlags) apply(app *AppModel) {
 }
 
 // runTUI runs the interactive TUI on the live host.
-func runTUI(args []string) int {
+// endRecording closes the TUI's --record file and says where it went.
+// Closing writes the end of a .gz recording (the gzip trailer), so a
+// failure there leaves it cut short: report that instead.
+func endRecording(rec io.Closer, path string, w io.Writer) error {
+	if err := rec.Close(); err != nil {
+		fmt.Fprintf(w, "sstui: recording %s didn't finish: %v\n", path, err)
+		return err
+	}
+	fmt.Fprintf(w, "recorded to %s (replay with: sstui replay %s)\n", path, path)
+	return nil
+}
+
+func runTUI(args []string) (code int) {
 	fs := flag.NewFlagSet("sstui", flag.ContinueOnError)
 	fs.Usage = func() { usage(fs) }
 	live := addLiveFlags(fs)
@@ -1124,9 +1137,8 @@ func runTUI(args []string) int {
 		}
 		app.rec = rec
 		defer func() {
-			if app.rec != nil {
-				app.rec.Close()
-				fmt.Fprintf(os.Stderr, "recorded to %s (replay with: sstui replay %s)\n", *record, *record)
+			if app.rec != nil && endRecording(app.rec, *record, os.Stderr) != nil && code == 0 {
+				code = 1
 			}
 		}()
 	}

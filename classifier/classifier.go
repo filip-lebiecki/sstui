@@ -2,6 +2,7 @@ package classifier
 
 import (
 	"fmt"
+	"net/netip"
 	"slices"
 	"strconv"
 	"time"
@@ -739,6 +740,16 @@ func dataSegsThisPoll(c *model.Connection) (n int, ok bool) {
 }
 
 // Classify analyzes a connection and returns detected signals.
+// tcpIPHeaders is what a full segment adds to the MSS on the wire: the IP
+// and TCP headers, 40 bytes over IPv4 and 60 over IPv6. IPv4 clients of an
+// IPv6 socket (::ffff:a.b.c.d) travel as IPv4.
+func tcpIPHeaders(c *model.Connection) int {
+	if a, err := netip.ParseAddr(c.LocalAddr); err == nil && a.Is6() && !a.Is4In6() {
+		return 60
+	}
+	return 40
+}
+
 func Classify(c *model.Connection) []model.Signal {
 	var signals []model.Signal
 
@@ -877,8 +888,8 @@ func Classify(c *model.Connection) []model.Signal {
 
 	// Real PMTU problem: path MTU below our advertised MSS.
 	if c.PMTU != nil && c.AdvMSS != nil && *c.PMTU > 0 && *c.AdvMSS > 0 {
-		// PMTU includes IP+TCP headers (~40-60B). Compare with margin.
-		if *c.PMTU < *c.AdvMSS+40 {
+		// PMTU includes the IP and TCP headers.
+		if *c.PMTU < *c.AdvMSS+tcpIPHeaders(c) {
 			signals = append(signals, model.Signal{Type: model.SignalPMTUMismatch, Severity: 1,
 				Value: fmt.Sprintf("pmtu=%d advmss=%d", *c.PMTU, *c.AdvMSS)})
 		}

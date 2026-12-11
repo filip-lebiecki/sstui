@@ -173,6 +173,26 @@ func TestWriteMarkdown(t *testing.T) {
 	}
 }
 
+// Tcp:CurrEstab is a gauge (connections established now), not a counter
+// whose increase over the window means anything: the counters table leaves
+// it out.
+func TestWriteMarkdownLeavesOutGauges(t *testing.T) {
+	var tl session.Timeline
+	sys0 := &poller.SysStat{Timestamp: t0, Counters: map[string]int64{"Tcp:OutSegs": 1000, "Tcp:CurrEstab": 100}}
+	sys1 := &poller.SysStat{Timestamp: t0.Add(2 * time.Second), Counters: map[string]int64{"Tcp:OutSegs": 3000, "Tcp:CurrEstab": 150}}
+	tl.Add(findings.Report{RetransPct: -1}, t0, sys0)
+	tl.Add(findings.Report{RetransPct: -1}, t0.Add(2*time.Second), sys1)
+	var b bytes.Buffer
+	WriteMarkdown(&b, &tl, meta("rec.jsonl.gz"))
+	out := b.String()
+	if !strings.Contains(out, "| TCP | OutSegs | 2000 | 1000.0 |") {
+		t.Fatalf("counters table missing:\n%s", out)
+	}
+	if strings.Contains(out, "CurrEstab") {
+		t.Errorf("CurrEstab listed as an increase:\n%s", out)
+	}
+}
+
 func TestWrap(t *testing.T) {
 	got := wrap("    • one two three four", 14, 6)
 	want := "    • one two\n      three\n      four"

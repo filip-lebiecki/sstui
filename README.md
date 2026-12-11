@@ -443,7 +443,8 @@ the log stays focused on real anomalies.
 ### 9. System
 
 Host-wide networking counters from `/proc/net/snmp` and `/proc/net/netstat`,
-each shown as a cumulative value plus its per-poll delta as a rate. This is
+each shown as a cumulative value plus its per-poll delta as a rate
+(`CurrEstab`, a level rather than a total, as just its value). This is
 the one view that *isn't* per-socket: it catches things that never become
 sockets or that the kernel only tallies globally — SYN floods and syncookies,
 accept-queue overflows (`ListenOverflows`/`ListenDrops`), global retransmit

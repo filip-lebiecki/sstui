@@ -131,13 +131,14 @@ func RenderOverview(buf *poller.Buffer, width, height int) string {
 		sort.Slice(sc, func(i, j int) bool { return sc[i].count > sc[j].count })
 
 		total := len(snap.Conns)
-		maxBar := min(width-32, 40)
+		// No bar at all when the terminal is too narrow for one.
+		maxBar := max(min(width-32, 40), 0)
 		var sb strings.Builder
 		for _, s := range sc {
 			pct := float64(s.count) / float64(total) * 100
 			barLen := int(math.Round(float64(s.count) / float64(total) * float64(maxBar)))
 			if barLen < 1 && s.count > 0 {
-				barLen = 1
+				barLen = min(1, maxBar)
 			}
 			bar := styleBar.Render(strings.Repeat("█", barLen)) + styleBarDim.Render(strings.Repeat("░", maxBar-barLen))
 			sb.WriteString(fmt.Sprintf("  %s %2d %6.1f%% %s\n",

@@ -65,7 +65,7 @@ func (b *Buffer) ExportJSON(path string) (n int, err error) {
 
 // ExportCSV writes the latest snapshot as a flat CSV (one row per connection).
 // Signals are joined as "LABEL:sev;LABEL:sev". Returns row count and any error.
-func (b *Buffer) ExportCSV(path string) (int, error) {
+func (b *Buffer) ExportCSV(path string) (n int, err error) {
 	snap := b.GetLatest()
 	if snap == nil {
 		return 0, fmt.Errorf("no snapshot to export")
@@ -75,11 +75,13 @@ func (b *Buffer) ExportCSV(path string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer f.Close()
+	defer func() {
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+	}()
 
 	w := csv.NewWriter(f)
-	defer w.Flush()
-
 	header := []string{
 		"timestamp", "proto", "state",
 		"local_addr", "local_port", "peer_addr", "peer_port",
@@ -114,7 +116,12 @@ func (b *Buffer) ExportCSV(path string) (int, error) {
 			return 0, err
 		}
 	}
-	return len(snap.Conns), w.Error()
+	// The writer buffers: its errors are known only once it has flushed.
+	w.Flush()
+	if err := w.Error(); err != nil {
+		return 0, err
+	}
+	return len(snap.Conns), nil
 }
 
 func derefStr(p *string) string {

@@ -241,7 +241,7 @@ func fmtEventValue(v any) string {
 
 // ExportEventsJSON writes the events list to a JSON file. Returns the number
 // of events written.
-func ExportEventsJSON(events []Event, path string) (int, error) {
+func ExportEventsJSON(events []Event, path string) (n int, err error) {
 	type exported struct {
 		Timestamp time.Time        `json:"timestamp"`
 		Signal    model.SignalType `json:"signal"`
@@ -283,7 +283,11 @@ func ExportEventsJSON(events []Event, path string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer f.Close()
+	defer func() {
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+	}()
 	enc := json.NewEncoder(f)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(out); err != nil {
@@ -293,15 +297,18 @@ func ExportEventsJSON(events []Event, path string) (int, error) {
 }
 
 // ExportEventsCSV writes the events list as a flat CSV.
-func ExportEventsCSV(events []Event, path string) (int, error) {
+func ExportEventsCSV(events []Event, path string) (n int, err error) {
 	f, err := os.Create(path)
 	if err != nil {
 		return 0, err
 	}
-	defer f.Close()
+	defer func() {
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+	}()
 
 	w := csv.NewWriter(f)
-	defer w.Flush()
 
 	header := []string{
 		"timestamp", "signal", "label", "severity", "value",
@@ -338,5 +345,10 @@ func ExportEventsCSV(events []Event, path string) (int, error) {
 			return 0, err
 		}
 	}
-	return len(events), w.Error()
+	// The writer buffers: its errors are known only once it has flushed.
+	w.Flush()
+	if err := w.Error(); err != nil {
+		return 0, err
+	}
+	return len(events), nil
 }

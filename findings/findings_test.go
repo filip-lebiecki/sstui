@@ -392,6 +392,37 @@ func TestRwndLimitedWindowScaling(t *testing.T) {
 	}
 }
 
+// A socket the slow-reader finding groups can also take drops the classifier
+// rates info: keepalive and zero-window probes, PAWS, duplicates. Nothing
+// was lost for want of room, so they neither raise the finding to critical
+// nor count as dropped packets; drops rated warn do both.
+func TestRecvBacklogCountsOnlyFaultDrops(t *testing.T) {
+	for _, tt := range []struct {
+		name            string
+		dropsSev, drops int
+		sev             int
+		evidence        string // "" when no drop line is wanted
+	}{
+		{"a keepalive probe dropped (info)", 0, 1, 1, ""},
+		{"drops for want of room (warn)", 1, 3, 2, "3 packets dropped at these sockets in the last poll"},
+	} {
+		c := conn("ESTAB", "10.0.0.1", "5001", "10.0.0.2", "40000",
+			sig(model.SignalRecvBufferPressure, 1), sig(model.SignalSocketDrops, tt.dropsSev))
+		c.PID, c.RecvQ, c.DeltaSkmemD = ip(9), ip(70_000), ip(tt.drops)
+		f := byID(Analyze(Input{Conns: []*model.Connection{c}}), "recv_backlog|pid:9")
+		switch {
+		case f == nil:
+			t.Errorf("%s: no finding", tt.name)
+		case f.Severity != tt.sev:
+			t.Errorf("%s: severity %d, want %d (%q)", tt.name, f.Severity, tt.sev, f.Evidence)
+		case tt.evidence == "" && hasText(f.Evidence, "packets dropped"):
+			t.Errorf("%s: info drops counted: %q", tt.name, f.Evidence)
+		case tt.evidence != "" && !hasText(f.Evidence, tt.evidence):
+			t.Errorf("%s: want %q in %q", tt.name, tt.evidence, f.Evidence)
+		}
+	}
+}
+
 // TestRecvBacklogTCPBufferAdvice: raising tcp_rmem max only helps a TCP
 // socket whose buffer autotuning has already grown to it.
 func TestRecvBacklogTCPBufferAdvice(t *testing.T) {

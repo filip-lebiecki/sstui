@@ -612,16 +612,19 @@ Colour is used only on a terminal, and text is wrapped only to a
 terminal's width, so redirected output stays one line per item for
 `grep` and logs.
 
-**Recordings** are JSON lines: a header (host, kernel, sstui version, poll
-interval, `--ss-filter`, whether it ran as root), then one line per poll
-with the parsed sockets, the `/proc/net` counters, and the kernel settings
-whenever they change. Deltas, signals and findings aren't stored; replay
-recomputes them, so a newer sstui reads an old recording with its newer
-rules. Names ending in `.gz` are gzip-compressed (roughly 100–200 KB per
-1000 sockets per poll); either way `zcat | jq` works. Each poll is flushed
-as it's written, so a recorder killed with `kill -9` still leaves every
-complete poll readable (sstui notes that the file wasn't closed). Files
-are created mode `0600`: a recording made with sudo names every socket's
+**Recordings** are JSON lines: a header (host, kernel, sstui version,
+poll interval, `--ss-filter`, whether it ran as root), then one line per
+poll with the parsed sockets, the `/proc/net` counters, and the kernel
+settings whenever they change. Deltas, signals and findings aren't
+stored; replay recomputes them, so a newer sstui reads an old recording
+with its newer rules. Names ending in `.gz` are gzip-compressed (roughly
+100–200 KB per 1000 sockets per poll); either way `zcat | jq` works.
+Times in it are milliseconds, as `ss` prints them: `RTT` and `MinRTT` to
+the microsecond (`73.403`), `RTO`, `ATO` and the ages (`LastSnd`,
+`LastRcv`, `LastAck`) in whole milliseconds. Each poll is flushed as it's
+written, so a recorder killed with `kill -9` still leaves every complete
+poll readable (sstui notes that the file wasn't closed). Files are
+created mode `0600`: a recording made with sudo names every socket's
 process, which `ss` hides from other users.
 
 A finding's "sockets" hint for a recording is a replay command

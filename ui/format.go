@@ -54,28 +54,31 @@ func fmtFloat(v *float64, prec int) string {
 	return fmt.Sprintf("%."+strconv.Itoa(prec)+"f", *v)
 }
 
-func fmtRTT(v *float64) string {
-	if v == nil {
+// latencyWidth fits a column latency up to 9999.999ms.
+const latencyWidth = 10
+
+// latencyCol renders a latency for a column or a stack of them: ms to the
+// microsecond, tcp_info's resolution, so every value has three decimals and,
+// right-aligned, they line up on their point and unit. (Prose uses the
+// shorter model.Latency.)
+func latencyCol(ms float64) string {
+	if ms < 0 {
 		return "-"
 	}
-	return fmt.Sprintf("%.1f", *v)
+	return strconv.FormatFloat(ms, 'f', 3, 64) + "ms"
 }
 
-func fmtBPS(v *int) string {
+// fmtLatencyCol is latencyCol, or "-" when the socket has no such latency.
+func fmtLatencyCol(v *float64) string {
 	if v == nil {
 		return "-"
 	}
-	bps := float64(*v)
-	switch {
-	case bps >= 1_000_000_000:
-		return fmt.Sprintf("%.1fGbps", bps/1e9)
-	case bps >= 1_000_000:
-		return fmt.Sprintf("%.1fMbps", bps/1e6)
-	case bps >= 1_000:
-		return fmt.Sprintf("%.1fKbps", bps/1e3)
-	default:
-		return fmt.Sprintf("%.0fbps", bps)
-	}
+	return latencyCol(*v)
+}
+
+// alignLatency right-aligns a latency to latencyWidth, for a stack of them.
+func alignLatency(v *float64) string {
+	return fmt.Sprintf("%*s", latencyWidth, fmtLatencyCol(v))
 }
 
 func fmtBytes(v *int) string {
@@ -92,21 +95,6 @@ func fmtBytes(v *int) string {
 		return fmt.Sprintf("%.1fK", b/1024)
 	default:
 		return fmt.Sprintf("%.0fB", b)
-	}
-}
-
-func fmtRate(v *int) string {
-	if v == nil {
-		return "-"
-	}
-	b := float64(*v) / poller.PollInterval.Seconds()
-	switch {
-	case b >= 1_000_000:
-		return fmt.Sprintf("%.1fMB/s", b/1e6)
-	case b >= 1_000:
-		return fmt.Sprintf("%.1fKB/s", b/1e3)
-	default:
-		return fmt.Sprintf("%.0fB/s", b)
 	}
 }
 
@@ -208,4 +196,46 @@ func fmtMs(v *int) string {
 		return fmt.Sprintf("%.1fs", float64(*v)/1000)
 	}
 	return fmt.Sprintf("%dms", *v)
+}
+
+// rateWidth fits a column rate, "103.5 MB/s".
+const rateWidth = 10
+
+// rateCol renders a rate in bytes per second for a column or a stack of
+// them: one decimal always and the unit right-aligned in its own four
+// characters, so every rate is ten characters and, right-aligned, they line
+// up on their point and unit. Units step by 1000, as network rates do; a
+// value that would round to 1000.0 takes the next unit instead. (The
+// header and Overview use the shorter fmtBytesPerSec.)
+func rateCol(bytesPerSec float64) string {
+	units := []string{"B/s", "KB/s", "MB/s", "GB/s"}
+	v, u := bytesPerSec, 0
+	for u < len(units)-1 && v >= 999.95 {
+		v /= 1000
+		u++
+	}
+	return fmt.Sprintf("%5.1f %4s", v, units[u])
+}
+
+// fmtRateCol renders a socket's bytes this poll as a rate, "-" if unknown.
+func fmtRateCol(perPoll *int) string {
+	if perPoll == nil {
+		return "-"
+	}
+	return rateCol(float64(*perPoll) / poller.PollInterval.Seconds())
+}
+
+// fmtBitRateCol renders a rate ss gives in bits per second (pacing,
+// delivery, send, BBR's bandwidth) in bytes per second, like every other
+// rate sstui shows, so one transfer reads the same in every row.
+func fmtBitRateCol(bps *int) string {
+	if bps == nil {
+		return "-"
+	}
+	return rateCol(float64(*bps) / 8)
+}
+
+// alignRate right-aligns a rate to rateWidth, for a stack of them.
+func alignRate(s string) string {
+	return fmt.Sprintf("%*s", rateWidth, s)
 }

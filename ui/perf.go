@@ -183,8 +183,8 @@ func renderRTTInflation(snap *poller.Snapshot) string {
 		fmt.Sprintf("%-15s", "Process"),
 		fmt.Sprintf("%-7s", "Ratio"),
 		fmt.Sprintf("%-15s", ""),
-		fmt.Sprintf("%-9s", "RTT"),
-		"MinRTT"))
+		fmt.Sprintf("%*s", latencyWidth, "RTT"),
+		fmt.Sprintf("%*s", latencyWidth, "MinRTT")))
 	for _, e := range entries {
 		peer, proc := connLabel(e.conn)
 		sb.WriteString(fmt.Sprintf("  %s %s %s %s %s %s %s\n",
@@ -193,8 +193,8 @@ func renderRTTInflation(snap *poller.Snapshot) string {
 			styleTopProc.Render(fmt.Sprintf("%-15s", truncate(proc, 15))),
 			styleTopWarn.Render(fmt.Sprintf("%6.1fx", e.ratio)),
 			fmtRatioBar((e.ratio-1)/14, 15),
-			lipgloss.NewStyle().Foreground(colRTTHi).Render(fmt.Sprintf("%7.1fms", e.rtt)),
-			styleTopDim.Render(fmt.Sprintf("%.1fms", e.minrtt))))
+			lipgloss.NewStyle().Foreground(colRTTHi).Render(fmt.Sprintf("%*s", latencyWidth, latencyCol(e.rtt))),
+			styleTopDim.Render(fmt.Sprintf("%*s", latencyWidth, latencyCol(e.minrtt)))))
 	}
 	if len(entries) == 0 {
 		sb.WriteString("  None detected\n")
@@ -228,7 +228,7 @@ func renderSlowConns(snap *poller.Snapshot) string {
 		fmt.Sprintf("%-4s", "Proto"),
 		fmt.Sprintf("%-30s", "Peer"),
 		fmt.Sprintf("%-15s", "Process"),
-		fmt.Sprintf("%-10s", "RTT"),
+		fmt.Sprintf("%*s", latencyWidth, "RTT"),
 		""))
 	for _, e := range entries {
 		peer, proc := connLabel(e.conn)
@@ -240,7 +240,7 @@ func renderSlowConns(snap *poller.Snapshot) string {
 			protoTag(e.conn.Protocol),
 			styleTopAddr.Render(fmt.Sprintf("%-30s", truncate(peer, 30))),
 			styleTopProc.Render(fmt.Sprintf("%-15s", truncate(proc, 15))),
-			lipgloss.NewStyle().Foreground(color).Render(fmt.Sprintf("%8.1fms", e.rtt)),
+			lipgloss.NewStyle().Foreground(color).Render(fmt.Sprintf("%*s", latencyWidth, latencyCol(e.rtt))),
 			fmtPropBar(e.rtt, maxRTT, 15)))
 	}
 	if len(entries) == 0 {

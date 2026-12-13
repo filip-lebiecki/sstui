@@ -788,7 +788,7 @@ func ruleRTTInflation(a *analysis) {
 			Count:    len(g.conns),
 		}
 		if worst != nil && worst.RTT != nil && worst.MinRTT != nil {
-			f.Evidence = append(f.Evidence, fmt.Sprintf("RTT %.1f ms vs %.1f ms minimum", *worst.RTT, *worst.MinRTT))
+			f.Evidence = append(f.Evidence, fmt.Sprintf("RTT %s vs %s minimum", model.Latency(*worst.RTT), model.Latency(*worst.MinRTT)))
 		}
 		f.Actions = append(f.Actions,
 			Action{Text: "If this host's own link is the bottleneck, look for a deep queue on its egress interface (backlog, drops)", Command: "tc -s qdisc show"},
@@ -839,8 +839,8 @@ func ruleRwndLimited(a *analysis) {
 			f.Evidence = append(f.Evidence, fmt.Sprintf("blocked on the window %v", s.Value))
 		}
 		if c0.SndWnd != nil && c0.RTT != nil && *c0.RTT > 0 {
-			f.Evidence = append(f.Evidence, fmt.Sprintf("the receiver advertises %s; at %.0f ms RTT that caps a connection at ≈%s/s",
-				humanBytes(float64(*c0.SndWnd)), *c0.RTT, humanBytes(float64(*c0.SndWnd)/(*c0.RTT/1000))))
+			f.Evidence = append(f.Evidence, fmt.Sprintf("the receiver advertises %s; at %s RTT that caps a connection at ≈%s/s",
+				humanBytes(float64(*c0.SndWnd)), model.Latency(*c0.RTT), humanBytes(float64(*c0.SndWnd)/(*c0.RTT/1000))))
 		}
 		switch {
 		case c0.WscaleSnd == nil:
@@ -914,8 +914,8 @@ func ruleSndbufLimited(a *analysis) {
 			if c0.Unacked != nil && c0.MSS != nil {
 				flight = min(flight, *c0.Unacked**c0.MSS)
 			}
-			f.Evidence = append(f.Evidence, fmt.Sprintf("≈%s in flight; at %.0f ms RTT that caps a connection at ≈%s/s",
-				humanBytes(float64(flight)), *c0.RTT, humanBytes(float64(flight)/(*c0.RTT/1000))))
+			f.Evidence = append(f.Evidence, fmt.Sprintf("≈%s in flight; at %s RTT that caps a connection at ≈%s/s",
+				humanBytes(float64(flight)), model.Latency(*c0.RTT), humanBytes(float64(flight)/(*c0.RTT/1000))))
 		}
 		wmax, _ := a.in.Sysctl.Int("net.core.wmem_max")
 		setByApp := fmt.Sprintf("If %s sets SO_SNDBUF itself, autotuning is off — remove it or raise it (also capped by net.core.wmem_max = %s)", a.procLabel(c0), humanBytes(float64(wmax)))
@@ -956,8 +956,8 @@ func ruleRcvbufLimited(a *analysis) {
 			f.Evidence = append(f.Evidence, fmt.Sprint(s.Value))
 		}
 		if c0.RcvWnd != nil && c0.RcvRTT != nil && *c0.RcvRTT > 0 {
-			f.Evidence = append(f.Evidence, fmt.Sprintf("at %.0f ms RTT a %s window caps a connection at ≈%s/s",
-				*c0.RcvRTT, humanBytes(float64(*c0.RcvWnd)), humanBytes(float64(*c0.RcvWnd)/(*c0.RcvRTT/1000))))
+			f.Evidence = append(f.Evidence, fmt.Sprintf("at %s RTT a %s window caps a connection at ≈%s/s",
+				model.Latency(*c0.RcvRTT), humanBytes(float64(*c0.RcvWnd)), humanBytes(float64(*c0.RcvWnd)/(*c0.RcvRTT/1000))))
 		}
 		rmax, _ := a.in.Sysctl.Int("net.core.rmem_max")
 		setByApp := fmt.Sprintf("If %s sets SO_RCVBUF itself, autotuning is off — remove it or raise it (capped by net.core.rmem_max = %s)", a.procLabel(c0), humanBytes(float64(rmax)))

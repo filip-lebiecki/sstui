@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"sstui/model"
 	"sstui/poller"
 
 	"github.com/charmbracelet/lipgloss"
@@ -73,7 +74,7 @@ func RenderOverview(buf *poller.Buffer, width, height int) string {
 				rtts = append(rtts, lastRTT)
 			}
 		}
-		stats := fmt.Sprintf("  (min: %.1fms, max: %.1fms)", getMin(rtts), getMax(rtts))
+		stats := fmt.Sprintf("  (min: %s, max: %s)", model.Latency(getMin(rtts)), model.Latency(getMax(rtts)))
 		b.WriteString(styleSectionTitle.Render(" Avg RTT Over Time") + stats + "\n")
 		b.WriteString("  " + renderBarChart(rtts, min(width-32, 60), lipgloss.Color("#ffa94d")) + "\n")
 	}

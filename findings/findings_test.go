@@ -384,7 +384,7 @@ func TestRwndLimitedWindowScaling(t *testing.T) {
 	if f == nil {
 		t.Fatal("expected rwnd finding")
 	}
-	if !hasText(f.Evidence, "window scaling wasn't negotiated") || !hasText(f.Evidence, "advertises 64 KB; at 80 ms RTT that caps a connection at ≈800 KB/s") {
+	if !hasText(f.Evidence, "window scaling wasn't negotiated") || !hasText(f.Evidence, "advertises 64 KB; at 80.0ms RTT that caps a connection at ≈800 KB/s") {
 		t.Errorf("evidence = %q", f.Evidence)
 	}
 	if !hasCommand(f, "tcp_window_scaling=1") {
@@ -470,7 +470,7 @@ func TestRTTInflationPointsAlongThePath(t *testing.T) {
 	c := conn("ESTAB", "10.0.0.1", "40000", "10.0.0.2", "5001", sig(model.SignalRTTSpike, 2))
 	c.RTT, c.MinRTT = fp(1252), fp(40)
 	f := byID(Analyze(Input{Conns: []*model.Connection{c}}), "rtt|10.0.0.2")
-	if f == nil || !hasText(f.Evidence, "RTT 1252.0 ms vs 40.0 ms minimum") || !hasCommand(f, "tc -s qdisc show") || !hasCommand(f, "mtr -rwzbc 100 10.0.0.2") {
+	if f == nil || !hasText(f.Evidence, "RTT 1252ms vs 40.0ms minimum") || !hasCommand(f, "tc -s qdisc show") || !hasCommand(f, "mtr -rwzbc 100 10.0.0.2") {
 		t.Errorf("want local and on-path checks: %+v", f)
 	}
 }

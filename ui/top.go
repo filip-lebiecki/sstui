@@ -110,18 +110,18 @@ func renderTopProcesses(snap *poller.Snapshot) string {
 		styleTopHdr.Render(fmt.Sprintf("%-18s", "Process")),
 		styleTopHdr.Render(fmt.Sprintf("%-5s", "Conns")),
 		styleTopHdr.Render(fmt.Sprintf("%-*s", topBarW, "")),
-		styleTopHdr.Render(fmt.Sprintf("%-8s", "Avg RTT")),
-		styleTopHdr.Render(fmt.Sprintf("%-10s", "TX/s")),
-		styleTopHdr.Render(fmt.Sprintf("%-10s", "RX/s")),
+		styleTopHdr.Render(fmt.Sprintf("%*s", latencyWidth, "Avg RTT")),
+		styleTopHdr.Render(fmt.Sprintf("%*s", rateWidth, "TX/s")),
+		styleTopHdr.Render(fmt.Sprintf("%*s", rateWidth, "RX/s")),
 		styleTopHdr.Render("Issues")))
 	for _, ps := range psList {
 		sb.WriteString(fmt.Sprintf("  %s %s %s %s %s %s %s\n",
 			styleTopProc.Render(fmt.Sprintf("%-18s", truncate(ps.name, 18))),
 			styleTopCount.Render(fmt.Sprintf("%5d", ps.conns)),
 			fmtPropBar(float64(ps.conns), float64(maxConns), topBarW),
-			renderRTT(ps.totalRTT, ps.rttCount, 8),
-			styleTopTX.Render(fmt.Sprintf("%-10s", fmtBytesPerSec(ps.totalSent))),
-			styleTopRX.Render(fmt.Sprintf("%-10s", fmtBytesPerSec(ps.totalRecv))),
+			renderRTT(ps.totalRTT, ps.rttCount, latencyWidth),
+			styleTopTX.Render(rateCol(ps.totalSent/poller.PollInterval.Seconds())),
+			styleTopRX.Render(rateCol(ps.totalRecv/poller.PollInterval.Seconds())),
 			renderIssues(ps.issuesWarn, ps.issuesCrit)))
 	}
 	if len(psList) == 0 {
@@ -317,10 +317,10 @@ func renderTopBytes(snap *poller.Snapshot, title string, byTX bool) string {
 // renderRTT renders avg RTT colored by severity.
 func renderRTT(total float64, count, width int) string {
 	if count == 0 {
-		return styleTopDim.Render(fmt.Sprintf("%-*s", width, "-"))
+		return styleTopDim.Render(fmt.Sprintf("%*s", width, "-"))
 	}
 	avg := total / float64(count)
-	val := fmt.Sprintf("%-*s", width, fmt.Sprintf("%.1fms", avg))
+	val := fmt.Sprintf("%*s", width, latencyCol(avg))
 	switch {
 	case avg > 200:
 		return lipgloss.NewStyle().Foreground(colRTTHi).Render(val)

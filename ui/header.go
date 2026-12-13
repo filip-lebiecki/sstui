@@ -117,7 +117,7 @@ func RenderHeader(snap *poller.Snapshot, filter *Filter, drops int, findingsPill
 
 	avgRTT := "-"
 	if rttCount > 0 {
-		avgRTT = fmt.Sprintf("%.1fms", totalRTT/float64(rttCount))
+		avgRTT = model.Latency(totalRTT / float64(rttCount))
 	}
 
 	txRate := fmtBytesPerSec(totalBytesSent)

@@ -34,8 +34,11 @@ type TableColumn struct {
 	Width     int
 	BaseWidth int
 	Expand    bool
-	Render    func(*model.Connection) string
-	SortFunc  func(a, b *model.Connection) bool
+	// AlignRight right-aligns the column's cells and header, for numbers
+	// that must line up (latencies).
+	AlignRight bool
+	Render     func(*model.Connection) string
+	SortFunc   func(a, b *model.Connection) bool
 }
 
 var (
@@ -113,11 +116,12 @@ var defaultColumns = []TableColumn{
 		},
 	},
 	{
-		Key:   "rtt",
-		Title: "RTT",
-		Width: 7,
+		Key:        "rtt",
+		Title:      "RTT",
+		Width:      latencyWidth,
+		AlignRight: true,
 		Render: func(c *model.Connection) string {
-			s := fmtRTT(c.RTT)
+			s := fmtLatencyCol(c.RTT)
 			if c.RTT == nil {
 				return colorize(s, colDim)
 			}
@@ -192,11 +196,12 @@ var defaultColumns = []TableColumn{
 		},
 	},
 	{
-		Key:   "tx",
-		Title: "TX",
-		Width: 9,
+		Key:        "tx",
+		Title:      "TX",
+		Width:      rateWidth,
+		AlignRight: true,
 		Render: func(c *model.Connection) string {
-			s := fmtRate(c.DeltaBytesSent)
+			s := fmtRateCol(c.DeltaBytesSent)
 			if c.DeltaBytesSent == nil || *c.DeltaBytesSent == 0 {
 				return colorize(s, colDim)
 			}
@@ -216,11 +221,12 @@ var defaultColumns = []TableColumn{
 		},
 	},
 	{
-		Key:   "rx",
-		Title: "RX",
-		Width: 9,
+		Key:        "rx",
+		Title:      "RX",
+		Width:      rateWidth,
+		AlignRight: true,
 		Render: func(c *model.Connection) string {
-			s := fmtRate(c.DeltaBytesReceived)
+			s := fmtRateCol(c.DeltaBytesReceived)
 			if c.DeltaBytesReceived == nil || *c.DeltaBytesReceived == 0 {
 				return colorize(s, colDim)
 			}
@@ -697,7 +703,7 @@ func (t *TableModel) RenderBody() string {
 				title += "↑"
 			}
 		}
-		headerParts = append(headerParts, renderCell(title, widths[i], renderWidth(i), true, false))
+		headerParts = append(headerParts, renderCell(title, widths[i], renderWidth(i), true, false, col.AlignRight))
 	}
 	b.WriteString(strings.Join(headerParts, "") + "\n")
 
@@ -721,7 +727,7 @@ func (t *TableModel) RenderBody() string {
 			default:
 				val = col.Render(c)
 			}
-			rowParts = append(rowParts, renderCell(val, widths[j], renderWidth(j), false, i == t.cursor))
+			rowParts = append(rowParts, renderCell(val, widths[j], renderWidth(j), false, i == t.cursor, col.AlignRight))
 		}
 		b.WriteString(strings.Join(rowParts, "") + "\n")
 	}
@@ -799,11 +805,15 @@ var (
 // wrap, then lipgloss pads it out to renderW. Letting lipgloss do the padding is
 // what makes the selection background span the padding and trailing gutter,
 // producing a solid highlight bar rather than highlighting only the glyphs.
-func renderCell(content string, contentW, renderW int, bold, selected bool) string {
+func renderCell(content string, contentW, renderW int, bold, selected, right bool) string {
 	if renderW <= 0 {
 		return ""
 	}
 	content = ansi.Truncate(content, contentW, "…")
+	if w := ansi.StringWidth(content); right && w < contentW {
+		// Within the column's own width, so the gap after it stays.
+		content = strings.Repeat(" ", contentW-w) + content
+	}
 	style := lipgloss.NewStyle().Width(renderW).MaxWidth(renderW).Bold(bold)
 	if selected {
 		// colorize emits a full SGR reset between segments (e.g. between an

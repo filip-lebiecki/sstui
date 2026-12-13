@@ -89,12 +89,12 @@ func RenderDetail(conn *model.Connection, historical bool, buf *poller.Buffer, w
 
 	add("Performance", func() string {
 		var sb strings.Builder
-		sb.WriteString(fmtRowColor("RTT", fmtRTT(conn.RTT)+"ms", rttColor(conn.RTT)))
-		sb.WriteString(fmtRowColor("RTT Var", fmtFloat(conn.RTTVar, 1)+"ms", colDim))
-		sb.WriteString(fmtRowColor("Min RTT", fmtFloat(conn.MinRTT, 1)+"ms", colDim))
-		sb.WriteString(fmtRowColor("Rcv RTT", fmtFloat(conn.RcvRTT, 1)+"ms", colDim))
-		sb.WriteString(fmtRowColor("RTO", fmtFloat(conn.RTO, 1)+"ms", rttColor(conn.RTO)))
-		sb.WriteString(fmtRowColor("ATO", fmtFloat(conn.ATO, 1)+"ms", colDim))
+		sb.WriteString(fmtRowColor("RTT", alignLatency(conn.RTT), rttColor(conn.RTT)))
+		sb.WriteString(fmtRowColor("RTT Var", alignLatency(conn.RTTVar), colDim))
+		sb.WriteString(fmtRowColor("Min RTT", alignLatency(conn.MinRTT), colDim))
+		sb.WriteString(fmtRowColor("Rcv RTT", alignLatency(conn.RcvRTT), colDim))
+		sb.WriteString(fmtRowColor("RTO", alignLatency(conn.RTO), rttColor(conn.RTO)))
+		sb.WriteString(fmtRowColor("ATO", alignLatency(conn.ATO), colDim))
 		if conn.RTT != nil && conn.MinRTT != nil && *conn.MinRTT > 0 {
 			ratio := *conn.RTT / *conn.MinRTT
 			sb.WriteString(fmtRowBar("RTT/MinRTT",
@@ -159,11 +159,11 @@ func RenderDetail(conn *model.Connection, historical bool, buf *poller.Buffer, w
 		sb.WriteString(fmtRowColor("Bytes Sent", fmtBytes(conn.BytesSent), dimIfZero(conn.BytesSent, colTX)))
 		sb.WriteString(fmtRowColor("Bytes Recv", fmtBytes(conn.BytesReceived), dimIfZero(conn.BytesReceived, colRX)))
 		sb.WriteString(fmtRowColor("Bytes Acked", fmtBytes(conn.BytesAcked), dimIfZero(conn.BytesAcked, colTX)))
-		sb.WriteString(fmtRowColor("TX Rate", fmtRate(conn.DeltaBytesSent), dimIfZero(conn.DeltaBytesSent, colTX)))
-		sb.WriteString(fmtRowColor("RX Rate", fmtRate(conn.DeltaBytesReceived), dimIfZero(conn.DeltaBytesReceived, colRX)))
-		sb.WriteString(fmtRowColor("Pacing Rate", fmtBPS(conn.PacingRate), dimIfZero(conn.PacingRate, colPort)))
-		sb.WriteString(fmtRowColor("Delivery Rate", fmtBPS(conn.DeliveryRate), dimIfZero(conn.DeliveryRate, colPort)))
-		sb.WriteString(fmtRowColor("Send (inst)", fmtBPS(conn.SendBPS), dimIfZero(conn.SendBPS, colTX)))
+		sb.WriteString(fmtRowColor("TX Rate", alignRate(fmtRateCol(conn.DeltaBytesSent)), dimIfZero(conn.DeltaBytesSent, colTX)))
+		sb.WriteString(fmtRowColor("RX Rate", alignRate(fmtRateCol(conn.DeltaBytesReceived)), dimIfZero(conn.DeltaBytesReceived, colRX)))
+		sb.WriteString(fmtRowColor("Pacing Rate", alignRate(fmtBitRateCol(conn.PacingRate)), dimIfZero(conn.PacingRate, colPort)))
+		sb.WriteString(fmtRowColor("Delivery Rate", alignRate(fmtBitRateCol(conn.DeliveryRate)), dimIfZero(conn.DeliveryRate, colPort)))
+		sb.WriteString(fmtRowColor("Send (inst)", alignRate(fmtBitRateCol(conn.SendBPS)), dimIfZero(conn.SendBPS, colTX)))
 		sb.WriteString(fmtRowColor("Delivered", fmtPackets(conn.Delivered), colDim))
 		if conn.DeliveredCE != nil && *conn.DeliveredCE > 0 { // only on ECN paths that saw congestion
 			sb.WriteString(fmtRowColor("Delivered CE", fmtPackets(conn.DeliveredCE), colQ))
@@ -338,8 +338,8 @@ func RenderSocket(conn *model.Connection, historical bool, buf *poller.Buffer, w
 	if conn.BBRBW != nil {
 		add("BBR", func() string {
 			var sb strings.Builder
-			sb.WriteString(fmtRowColor("BW", fmtBPS(conn.BBRBW), colTX))
-			sb.WriteString(fmtRowColor("MRTT", fmtFloat(conn.BBRMRTT, 0)+"ms", colRTTHi))
+			sb.WriteString(fmtRowColor("BW", alignRate(fmtBitRateCol(conn.BBRBW)), colTX))
+			sb.WriteString(fmtRowColor("MRTT", alignLatency(conn.BBRMRTT), colRTTHi))
 			gainColor := func(p *float64) lipgloss.Color {
 				if p == nil {
 					return colDim

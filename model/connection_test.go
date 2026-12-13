@@ -56,3 +56,33 @@ func TestParseSSDuration(t *testing.T) {
 		}
 	}
 }
+
+// TestLatency: a latency reads in milliseconds with its unit, always; under
+// 1 ms it keeps two significant digits, so the microseconds of a loopback or
+// LAN round trip (tcp_info's resolution) don't round to 0.
+func TestLatency(t *testing.T) {
+	for _, tt := range []struct {
+		ms   float64
+		want string
+	}{
+		{0, "0ms"},
+		{0.001, "0.0010ms"}, // 1 µs, tcp_info's resolution
+		{0.006, "0.0060ms"},
+		{0.046, "0.046ms"}, // a loopback RTT that used to read 0.0
+		{0.151, "0.15ms"},
+		{0.994, "0.99ms"},
+		{0.995, "1.0ms"}, // rounds up into the next band
+		{2.34, "2.3ms"},
+		{20.1, "20.1ms"},
+		{99.94, "99.9ms"},
+		{99.96, "100ms"},
+		{156.4, "156ms"},
+		{1332, "1332ms"},
+		{120000, "120000ms"}, // TCP's RTO ceiling stays in ms: one unit per column
+		{-1, "-"},
+	} {
+		if got := Latency(tt.ms); got != tt.want {
+			t.Errorf("Latency(%v) = %q, want %q", tt.ms, got, tt.want)
+		}
+	}
+}
